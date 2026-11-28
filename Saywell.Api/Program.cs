@@ -1,6 +1,19 @@
+using Microsoft.EntityFrameworkCore;
+
+using Saywell.Api.Data;
 using Saywell.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var connectionString = builder.Configuration
+  .GetConnectionString("Saywell")
+  ?? throw new InvalidOperationException(
+    "Connection string 'Saywell' was not found.");
+
+builder.Services.AddDbContext<SaywellDbContext>(options =>
+{
+  options.UseNpgsql(connectionString);
+});
 
 // Registers controller infrastructure
 builder.Services.AddControllers();
