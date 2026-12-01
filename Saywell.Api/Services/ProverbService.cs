@@ -1,98 +1,134 @@
-using System.Collections.Concurrent;
+using System.Linq.Expressions;
+using Microsoft.EntityFrameworkCore;
 
+using Saywell.Api.Data;
 using Saywell.Api.Dtos;
+using Saywell.Api.Entities;
 
 namespace Saywell.Api.Services;
 
 public class ProverbService
 {
-  private static readonly ConcurrentDictionary<Guid, ProverbResponse> _proverbs = new();
+  private static readonly Expression<Func<Proverb, ProverbResponse>>
+  ToResponseExpression = p => new ProverbResponse(
+    p.Id,
+    p.Title,
+    p.Content,
+    p.Author,
+    p.Category);
+
+  private static readonly Func<Proverb, ProverbResponse>
+    ToResponse = ToResponseExpression.Compile();
+
+  private readonly SaywellDbContext _dbContext;
+
   // Static constructors execute automatically once per type, before the first instance is created or any static members are referenced.
-  static ProverbService()
+  public ProverbService(SaywellDbContext dbContext)
   {
-    ProverbResponse[] initialProverbs =
-    [
-      new(Guid.CreateVersion7(), "Simplicity",
-      "Less is more", "Unknown", "Computers"),
-    new(Guid.CreateVersion7(), "Experience",
-      "Practice makes perfect", "Unknown", "Learning"),
-    new(Guid.CreateVersion7(), "Persistence",
-      "Every journey begins with a single step", "Unknown", "Life")
-    ];
+    _dbContext = dbContext;
+  }
 
-    foreach (var proverb in initialProverbs)
+  public async Task<IReadOnlyList<ProverbResponse>> GetAllAsync(
+    CancellationToken cancellationToken)
+  {
+    return await _dbContext.Proverbs
+      .AsNoTracking()
+      .Select(ToResponseExpression)
+      .ToListAsync(cancellationToken);
+  }
+
+  public async Task<ProverbResponse?> GetByIdAsync(
+    Guid id, CancellationToken cancellationToken)
+  {
+    return await _dbContext.Proverbs
+      .AsNoTracking()
+      .Where(p => p.Id == id)
+      .Select(ToResponseExpression)
+      .SingleOrDefaultAsync(cancellationToken);
+  }
+
+  public async Task<ProverbResponse> CreateAsync(
+    CreateProverbRequest request, CancellationToken cancellationToken)
+  {
+    var proverb = new Proverb
     {
-      _proverbs.TryAdd(proverb.Id, proverb);
-    }
+      Id = Guid.CreateVersion7(),
+      Title = request.Title.Trim(),
+      Content = request.Content.Trim(),
+      Author = request.Author.Trim(),
+      Category = request.Category.Trim()
+    };
+    // Log the state of the entity before adding it to the DbContext
+    Console.WriteLine(_dbContext.Entry(proverb).State);
+    _dbContext.Proverbs.Add(proverb);
+
+    Console.WriteLine(_dbContext.Entry(proverb).State);
+    await _dbContext.SaveChangesAsync(cancellationToken);
+
+    Console.WriteLine(_dbContext.Entry(proverb).State);
+    return ToResponse(proverb);
   }
 
-  public IReadOnlyList<ProverbResponse> GetAll()
+  public async Task<ProverbResponse?> UpdateAsync(
+    Guid id,
+    UpdateProverbRequest request,
+    CancellationToken cancellationToken)
   {
-    return _proverbs.Values.ToArray();
-  }
+    var proverb = await _dbContext.Proverbs.FindAsync(
+      new object[] { id },
+      cancellationToken);
 
-  public ProverbResponse? GetById(Guid id)
-  {
-    return _proverbs.TryGetValue(id, out var proverb)
-      ? proverb
-      : null;
-  }
-  public ProverbResponse Create(CreateProverbRequest request)
-  {
-    var proverb = new ProverbResponse(
-      Guid.CreateVersion7(),
-      request.Title.Trim(),
-      request.Content.Trim(),
-      request.Author.Trim(),
-      request.Category.Trim()
-    );
-
-    if (!_proverbs.TryAdd(proverb.Id, proverb))
-    {
-      throw new InvalidOperationException("Duplicate proverb ID.");
-    }
-
-    return proverb;
-  }
-
-  public ProverbResponse? Update(Guid id, UpdateProverbRequest request)
-  {
-    while (_proverbs.TryGetValue(id, out var existing))
-    {
-      var updated = existing with
-      {
-        Title = request.Title.Trim(),
-        Content = request.Content.Trim(),
-        Author = request.Author.Trim(),
-        Category = request.Category.Trim()
-      };
-
-      if (_proverbs.TryUpdate(id, updated, existing))
-      {
-        return updated;
-      }
-    }
-
-    return null;
-  }
-
-  public bool Delete(Guid id)
-  {
-    return _proverbs.TryRemove(id, out _);
-  }
-
-  public ProverbResponse? GetRandom(string? category)
-  {
-    var candidates = _proverbs.Values
-      .Where(p => category == null ||
-        p.Category.Equals(category, StringComparison.OrdinalIgnoreCase))
-      .ToArray();
-
-    if (candidates.Length == 0)
+    if (proverb is null)
     {
       return null;
     }
 
-    return candidates[Random.Shared.Next(candidates.Length)];
+    proverb.Title = request.Title.Trim();
+    proverb.Content = request.Content.Trim();
+    proverb.Author = request.Author.Trim();
+    proverb.Category = request.Category.Trim();
+
+    await _dbContext.SaveChangesAsync(cancellationToken);
+
+    return ToResponse(proverb);
+  }
+
+  public async Task<bool> DeleteAsync(
+    Guid id,
+    CancellationToken cancellationToken)
+  {
+    var proverb = await _dbContext.Proverbs.FindAsync(
+      new object[] { id },
+      cancellationToken);
+
+    if (proverb is null)
+    {
+      return false;
+    }
+
+    _dbContext.Proverbs.Remove(proverb);
+
+    await _dbContext.SaveChangesAsync(cancellationToken);
+
+    return true;
+  }
+
+  public async Task<ProverbResponse?> GetRandomAsync(
+  string? category,
+  CancellationToken cancellationToken)
+  {
+    var query = _dbContext.Proverbs
+      .AsNoTracking();
+
+    if (category is not null)
+    {
+      query = query.Where(p =>
+        p.Category.ToLower() == category.ToLower());
+    }
+
+    return await query
+      .OrderBy(p => EF.Functions.Random())
+      .Select(ToResponseExpression)
+      .FirstOrDefaultAsync(cancellationToken);
   }
 }

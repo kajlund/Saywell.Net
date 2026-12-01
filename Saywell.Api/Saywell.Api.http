@@ -1,5 +1,5 @@
 @baseUrl = http://localhost:5229
-@proverbId = 01a20e68-c713-7ec5-9130-df2447b704fb
+@proverbId = b9ca85f7-9e77-4c18-81e7-e324ea33c4fe
 ### OpenAPI document
 GET {{baseUrl}}/openapi/v1.json
 
@@ -25,8 +25,11 @@ GET {{baseUrl}}/api/proverbs/random?category=Computers
 ### Random proverb — case-insensitive filtering
 GET {{baseUrl}}/api/proverbs/random?category=computers
 
-### Random proverb — unknown category
-GET {{baseUrl}}/api/proverbs/random?category=Unknown
+### Test uppercase filtering
+GET {{baseUrl}}/api/proverbs/random?category=COMPUTERS
+
+### Test nonexistent category
+GET {{baseUrl}}/api/proverbs/random?category=Nonexistent
 
 ### Create proverb
 # @name createProverb
@@ -40,57 +43,92 @@ Content-Type: application/json
   "category": "Computers"
 }
 
-### Create invalid proverb
+### Get newly created proverb
+GET {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
+
+### Test invalid input
 POST {{baseUrl}}/api/proverbs
 Content-Type: application/json
 
 {
   "title": "",
-  "content": "Some content",
+  "content": "Test content",
+  "author": "Unknown",
   "category": "Computers"
 }
 
-### Get newly created proverb
-GET {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
-
-### Update created proverb
-PUT {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
+### Create proverb for update test
+# @name createUpdateTest
+POST {{baseUrl}}/api/proverbs
 Content-Type: application/json
 
 {
-  "title": "Premature optimization (updated)",
-  "content": "Premature optimization is the root of all evil.",
-  "author": "Donald Knuth",
-  "category": "Programming"
+  "title": "Original title",
+  "content": "Less is more.",
+  "author": "Unknown",
+  "category": "Computers"
 }
+
+### Update title
+PUT {{baseUrl}}/api/proverbs/{{createUpdateTest.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "title": "Updated title",
+  "content": "Less is more.",
+  "author": "Unknown",
+  "category": "Computers"
+}
+
+### Retrieve updated proverb
+GET {{baseUrl}}/api/proverbs/{{createUpdateTest.response.body.$.id}}
 
 ### Update nonexistent proverb
 PUT {{baseUrl}}/api/proverbs/00000000-0000-0000-0000-000000000000
 Content-Type: application/json
 
 {
-  "title": "Test",
-  "content": "Test content",
+  "title": "Updated title",
+  "content": "Less is more.",
   "author": "Unknown",
   "category": "Computers"
 }
 
-### Update with invalid data
-PUT {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
+### Create proverb for deletion test
+# @name createDeleteTest
+POST {{baseUrl}}/api/proverbs
 Content-Type: application/json
 
 {
-  "title": "",
-  "content": "Test content",
+  "title": "Temporary proverb",
+  "content": "This proverb will be deleted.",
   "author": "Unknown",
   "category": "Computers"
 }
 
-### Delete created proverb
-DELETE {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
+### Verify proverb exists
+GET {{baseUrl}}/api/proverbs/{{createDeleteTest.response.body.$.id}}
 
-### Retrieve deleted proverb
-GET {{baseUrl}}/api/proverbs/{{createProverb.response.body.$.id}}
+### Delete proverb
+DELETE {{baseUrl}}/api/proverbs/{{createDeleteTest.response.body.$.id}}
+
+### Verify proverb no longer exists
+GET {{baseUrl}}/api/proverbs/{{createDeleteTest.response.body.$.id}}
 
 ### Delete nonexistent proverb
-DELETE {{baseUrl}}/api/proverbs/00000000-0000-0000-0000-000000000000
+DELETE {{baseUrl}}/api/proverbs/{{createDeleteTest.response.body.$.id}}
+
+### Persistence test
+# @name persistenceTest
+POST {{baseUrl}}/api/proverbs
+Content-Type: application/json
+
+{
+  "title": "Persistence test",
+  "content": "Knowledge comes from experience.",
+  "author": "Unknown",
+  "category": "Learning"
+}
+
+### Retrieve persistence test
+GET {{baseUrl}}/api/proverbs/{{persistenceTest.response.body.$.id}}

@@ -17,18 +17,28 @@ public class ProverbsController : ControllerBase
   }
 
   [HttpGet]
-  [ProducesResponseType<ProverbResponse[]>(StatusCodes.Status200OK)]
-  public ActionResult<IReadOnlyList<ProverbResponse>> GetAll()
+  [ProducesResponseType<IReadOnlyList<ProverbResponse>>(
+    StatusCodes.Status200OK)]
+  public async Task<ActionResult<IReadOnlyList<ProverbResponse>>> GetAll(
+  CancellationToken cancellationToken)
   {
-    return Ok(_proverbService.GetAll());
+    var proverbs = await _proverbService.GetAllAsync(
+      cancellationToken);
+
+    return Ok(proverbs);
   }
 
   [HttpGet("{id:guid}", Name = "GetProverbById")]
-  [ProducesResponseType<ProverbResponse>(StatusCodes.Status200OK)]
+  [ProducesResponseType<ProverbResponse>(
+  StatusCodes.Status200OK)]
   [ProducesResponseType(StatusCodes.Status404NotFound)]
-  public ActionResult<ProverbResponse> GetById([FromRoute] Guid id)
+  public async Task<ActionResult<ProverbResponse>> GetById(
+  [FromRoute] Guid id,
+  CancellationToken cancellationToken)
   {
-    var proverb = _proverbService.GetById(id);
+    var proverb = await _proverbService.GetByIdAsync(
+      id,
+      cancellationToken);
 
     if (proverb is null)
     {
@@ -39,29 +49,39 @@ public class ProverbsController : ControllerBase
   }
 
   [HttpPost]
-  [ProducesResponseType<ProverbResponse>(StatusCodes.Status201Created)]
-  [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
-  public ActionResult<ProverbResponse> Create(
-  [FromBody] CreateProverbRequest request)
+  [ProducesResponseType<ProverbResponse>(
+  StatusCodes.Status201Created)]
+  [ProducesResponseType<ValidationProblemDetails>(
+  StatusCodes.Status400BadRequest)]
+  public async Task<ActionResult<ProverbResponse>> Create(
+  [FromBody] CreateProverbRequest request,
+  CancellationToken cancellationToken)
   {
-    var proverb = _proverbService.Create(request);
+    var proverb = await _proverbService.CreateAsync(
+      request,
+      cancellationToken);
 
     return CreatedAtRoute(
       "GetProverbById",
       new { id = proverb.Id },
-      proverb
-    );
+      proverb);
   }
 
   [HttpPut("{id:guid}")]
-  [ProducesResponseType<ProverbResponse>(StatusCodes.Status200OK)]
-  [ProducesResponseType<ValidationProblemDetails>(StatusCodes.Status400BadRequest)]
+  [ProducesResponseType<ProverbResponse>(
+  StatusCodes.Status200OK)]
+  [ProducesResponseType<ValidationProblemDetails>(
+  StatusCodes.Status400BadRequest)]
   [ProducesResponseType(StatusCodes.Status404NotFound)]
-  public ActionResult<ProverbResponse> Update(
+  public async Task<ActionResult<ProverbResponse>> Update(
   [FromRoute] Guid id,
-  [FromBody] UpdateProverbRequest request)
+  [FromBody] UpdateProverbRequest request,
+  CancellationToken cancellationToken)
   {
-    var proverb = _proverbService.Update(id, request);
+    var proverb = await _proverbService.UpdateAsync(
+      id,
+      request,
+      cancellationToken);
 
     if (proverb is null)
     {
@@ -74,9 +94,15 @@ public class ProverbsController : ControllerBase
   [HttpDelete("{id:guid}")]
   [ProducesResponseType(StatusCodes.Status204NoContent)]
   [ProducesResponseType(StatusCodes.Status404NotFound)]
-  public IActionResult Delete([FromRoute] Guid id)
+  public async Task<IActionResult> Delete(
+  [FromRoute] Guid id,
+    CancellationToken cancellationToken)
   {
-    if (!_proverbService.Delete(id))
+    var deleted = await _proverbService.DeleteAsync(
+      id,
+      cancellationToken);
+
+    if (!deleted)
     {
       return NotFound();
     }
@@ -85,11 +111,16 @@ public class ProverbsController : ControllerBase
   }
 
   [HttpGet("random")]
-  [ProducesResponseType<ProverbResponse>(StatusCodes.Status200OK)]
+  [ProducesResponseType<ProverbResponse>(
+  StatusCodes.Status200OK)]
   [ProducesResponseType(StatusCodes.Status404NotFound)]
-  public ActionResult<ProverbResponse> GetRandom([FromQuery] string? category)
+  public async Task<ActionResult<ProverbResponse>> GetRandom(
+  [FromQuery] string? category,
+  CancellationToken cancellationToken)
   {
-    var proverb = _proverbService.GetRandom(category);
+    var proverb = await _proverbService.GetRandomAsync(
+      category,
+      cancellationToken);
 
     if (proverb is null)
     {
